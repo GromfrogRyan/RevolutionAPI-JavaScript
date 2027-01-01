@@ -19,7 +19,12 @@ test('status never uses a key and all lists use only the bearer header', async t
   assert.equal((await client.listSales(2)).more, true)
   assert.equal((await client.listTransactions(3)).page, 3)
   assert.deepEqual((await client.listRecipes(100000)).data, [])
-  const paths = ['status', 'status', 'products?page=1', 'sales?page=2', 'transactions?page=3', 'recipes?page=100000']
+  assert.equal((await client.listCustomers(2)).page, 2)
+  assert.equal((await client.listStockLevels(2)).page, 2)
+  assert.equal((await client.listOrders(2)).page, 2)
+  assert.equal((await client.listPromotions(2)).page, 2)
+  const paths = ['status', 'status', 'products?page=1', 'sales?page=2', 'transactions?page=3', 'recipes?page=100000',
+    'customers?page=2', 'stock?page=2', 'orders?page=2', 'promotions?page=2']
   assert.deepEqual(requests.map(([url]) => url), paths.map(p => base + p))
   for (const [url, init] of requests) {
     assert.equal(init.method, 'GET')

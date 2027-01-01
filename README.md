@@ -9,7 +9,7 @@ Read shop data and submit events from Node.js 22 or later. This package uses nat
 Install the release from GitHub in a server-side project. Git must have access to the repository.
 
 ```sh
-npm install github:GromfrogRyan/RevolutionAPI-JavaScript#v1.0.0
+npm install github:GromfrogRyan/RevolutionAPI-JavaScript#v1.1.0
 ```
 
 Save this first call as `status.mjs` and run `node status.mjs`. The public status check never sends a key.
@@ -76,3 +76,18 @@ Requests go directly to `https://api.revolutionpos.co.uk/v1/` with a ten-second 
 ## Test Locally
 
 Run `node --test test/*.test.js` from the repository root. With TypeScript 5.9 installed, run `npm run typecheck`. The tests use mocked HTTP responses and require no shop key.
+
+## New Reads in v1.1.0
+
+| Method | Endpoint | Permission |
+| --- | --- | --- |
+| `listCustomers(page)` | `GET /v1/customers` | `customers` |
+| `listStockLevels(page)` | `GET /v1/stock` | `stock` |
+| `listOrders(page)` | `GET /v1/orders` | `orders` |
+| `listPromotions(page)` | `GET /v1/promotions` | `promotions` |
+
+Ultimate includes these reads by default. Shop overrides still apply. Create a new scoped key for the permissions you need. Customers includes email and phone. Keep these values private. Orders return item summaries and an optional customer ID.
+
+Stock requires RevolutionInventory. Null available units means no known cap. Check the sold-out flag for the smallest pack and restart paging if the catalogue version changes. Promotions require RevolutionPromotions. Check the effective dates and qualifying items. Percentage values are in basis points and monetary values are in pence.
+
+[API reference and examples](https://api.revolutionpos.co.uk/docs) · [Postman collection](https://api.revolutionpos.co.uk/docs?download=postman)

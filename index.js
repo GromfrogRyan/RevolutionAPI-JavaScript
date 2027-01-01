@@ -48,6 +48,10 @@ export class Client {
   listSales(page = 1) { return this.#list('sales', page) }
   listTransactions(page = 1) { return this.#list('transactions', page) }
   listRecipes(page = 1) { return this.#list('recipes', page) }
+  listCustomers(page = 1) { return this.#list('customers', page) }
+  listStockLevels(page = 1) { return this.#list('stock', page) }
+  listOrders(page = 1) { return this.#list('orders', page) }
+  listPromotions(page = 1) { return this.#list('promotions', page) }
 
   async #list(resource, page) {
     if (!Number.isInteger(page) || page < 1 || page > 100000) {
@@ -56,7 +60,7 @@ export class Client {
     const result = await this.#request(resource + '?page=' + page)
     if (result.page !== page || typeof result.more !== 'boolean' ||
         !Array.isArray(result.data) || result.data.length > 50 ||
-        (resource === 'products' && result.version !== null && !Number.isInteger(result.version))) {
+        ((resource === 'products' || resource === 'stock') && result.version !== null && !Number.isInteger(result.version))) {
       throw new RevolutionError('Unexpected page format.')
     }
     return result
