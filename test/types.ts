@@ -13,6 +13,31 @@ async function checkTypes(api: Client) {
   const stock: Page<StockLevel> = await api.listStockLevels()
   const orders: Page<Order> = await api.listOrders()
   const promotions: Page<Promotion> = await api.listPromotions()
+  const product: Product = (await api.getProduct(42)).data
+  const sale: SaleLine = (await api.getSale(42)).data
+  const transaction: Transaction = (await api.getTransaction(42)).data
+  const recipe: Recipe = (await api.getRecipe(42)).data
+  const customer: Customer = (await api.getCustomer(42)).data
+  const level: StockLevel = (await api.getStockLevel(42)).data
+  const order: Order = (await api.getOrder(42)).data
+  const promotion: Promotion = (await api.getPromotion(42)).data
+  const productVersion: number | null = (await api.getProduct(42)).version
+  const units: number | undefined = product.selling_options?.[0]?.units
+  const maxChoices: number | undefined = product.modifiers?.[0]?.choice?.max
+  const contains: string[] | null | undefined = product.contains_codes
+  const low: boolean | undefined = level.low_stock
+  const ingredient: number | undefined = recipe.ingredients[0]?.ingredient_id
+  const orderLine: number | null | undefined = order.items[0]?.line_pence
+  const signage: boolean | undefined = promotion.show_on_signage
+  const source: string | undefined = sale.source
+  const card: number | null | undefined = transaction.card_pence
+  const customerCreated: string | null | undefined = customer.created_at
+  const stockVersion: number | null = (await api.listStockLevels(1, { out_of_stock: true })).version
+  await api.listProducts(1, { q: 'Tea', sku: 'TEA', classification_id: 12, min_price_pence: 0 })
+  // @ts-expect-error Page must be passed separately.
+  await api.listProducts(1, { page: 2 })
+  // @ts-expect-error IDs are numeric.
+  await api.getOrder('1')
   const receipt: 'received' | 'duplicate' = (await api.submitEvent('example', 'stock.checked', { count: 4 })).status
   const delay: number | null = new RevolutionError('Example', 429, 45).retryAfter
   // @ts-expect-error Pages are numeric.

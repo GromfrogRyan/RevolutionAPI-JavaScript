@@ -37,6 +37,53 @@ test('status never uses a key and all lists use only the bearer header', async t
   assert.ok(!JSON.stringify(client).includes(key))
 })
 
+test('filtered lists and record lookups preserve nested data and versions', async t => {
+  const reads = [
+    ['products', 'Product', { q: 'Tea & café #1', sku: 'B/1?=+', classification_id: 12, min_price_pence: 0 },
+      'q=Tea%20%26%20caf%C3%A9%20%231&sku=B%2F1%3F%3D%2B&classification_id=12&min_price_pence=0'],
+    ['sales', 'Sale', { sku: 'BREAD' }, 'sku=BREAD'],
+    ['transactions', 'Transaction', { method: 'cash' }, 'method=cash'],
+    ['recipes', 'Recipe', { q: 'Bread' }, 'q=Bread'],
+    ['customers', 'Customer', { q: 'Morgan' }, 'q=Morgan'],
+    ['stock', 'StockLevel', { out_of_stock: false }, 'out_of_stock=0'],
+    ['orders', 'Order', { state: 'paid' }, 'state=paid'],
+    ['promotions', 'Promotion', { active: true }, 'active=1']
+  ]
+  let result
+  const fake = t.mock.method(globalThis, 'fetch', async () => Response.json(result))
+  for (const [resource, name, filters, encoded] of reads) {
+    const record = { [resource === 'stock' ? 'product_id' : 'id']: 42 }
+    if (resource === 'products') Object.assign(record, {
+      selling_options: [{ code: 'each', units: 1 }], modifiers: [{ choice: { max: 2 } }], contains_codes: null
+    })
+    const version = ['products', 'stock'].includes(resource) ? { version: 3 } : {}
+    result = { data: [record], page: 3, more: false, ...version }
+    assert.deepEqual(await client['list' + name + 's'](3, filters), result)
+    assert.equal(fake.mock.calls.at(-1).arguments[0], base + resource + '?page=3&' + encoded)
+    result = { data: record, ...version }
+    assert.deepEqual(await client['get' + name](42), result)
+    const [url, init] = fake.mock.calls.at(-1).arguments
+    assert.equal(url, base + resource + '/42')
+    assert.equal(init.method, 'GET')
+    assert.equal(init.headers.Authorization, 'Bearer ' + key)
+  }
+})
+
+test('rejects unsafe IDs, reserved filters, malformed data and missing records', async t => {
+  const responses = [Response.json({ data: [] }), new Response(key, { status: 404 })]
+  const fake = t.mock.method(globalThis, 'fetch', async () => responses.shift())
+  for (const id of [0, -1, '42', '1/stock', true, 2.5, 2 ** 53]) {
+    await assert.rejects(client.getProduct(id), RangeError)
+  }
+  for (const filters of [{ page: 2 }, { 'page[]': 1 }, { q: [] }, { q: null }, { 'q&page': 4 }, []]) {
+    await assert.rejects(client.listOrders(1, filters), TypeError)
+  }
+  await assert.rejects(new Client().getPromotion(1), TypeError)
+  assert.equal(fake.mock.callCount(), 0)
+  await assert.rejects(client.getOrder(1), RevolutionError)
+  await assert.rejects(client.getStockLevel(1), { status: 404 })
+})
+
 test('submits JSON and preserves duplicate acknowledgements', async t => {
   let requests = 0
   const event = { id: 'sample:1', type: 'stock.checked', data: { sku: 'COFFEE', count: 3 } }
