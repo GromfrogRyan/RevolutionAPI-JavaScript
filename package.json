@@ -1,0 +1,32 @@
+{
+  "name": "@revolutionpos/api",
+  "version": "1.0.0",
+  "description": "Server-side JavaScript and TypeScript client for RevolutionAPI v1.",
+  "homepage": "https://api.revolutionpos.co.uk/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GromfrogRyan/RevolutionAPI-JavaScript.git"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "openapi.json",
+    "sdk.json"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "typecheck": "tsc --noEmit --strict --module nodenext --target es2022 test/types.ts"
+  }
+}
