@@ -34,6 +34,11 @@ async function checkTypes(api: Client) {
   const customerCreated: string | null | undefined = customer.created_at
   const stockVersion: number | null = (await api.listStockLevels(1, { out_of_stock: true })).version
   await api.listProducts(1, { q: 'Tea', sku: 'TEA', classification_id: 12, min_price_pence: 0 })
+  await api.callApi('GET', 'categories', { fields: 'id,name', page: 2 })
+  await api.callApi('POST', 'sandbox/customers', {}, { name: 'Alice' }, 'customer-041')
+  await api.callApi('PATCH', 'sandbox/customers/4', {}, { name: 'Alex' }, 'customer-042')
+  // @ts-expect-error Unsupported verbs are rejected.
+  await api.callApi('DELETE', 'customers/4')
   // @ts-expect-error Page must be passed separately.
   await api.listProducts(1, { page: 2 })
   // @ts-expect-error IDs are numeric.

@@ -9,7 +9,7 @@ Read shop data and submit events from Node.js 22 or later. This package uses nat
 Install the release from GitHub in a server-side project. Git must have access to the repository.
 
 ```sh
-npm install github:GromfrogRyan/RevolutionAPI-JavaScript#v1.2.0
+npm install github:GromfrogRyan/RevolutionAPI-JavaScript#v1.3.0
 ```
 
 Save this first call as `status.mjs` and run `node status.mjs`. The public status check never sends a key.
@@ -50,7 +50,20 @@ export async function firstProduct(key: string): Promise<Product | undefined> {
 }
 ```
 
-## Find Records in v1.2.0
+## Query Categories and Try a Sandbox Write
+
+Reuse the authenticated client above with the categories and sandbox permissions. The first call reads real category IDs and names with pagination totals. The second creates a fictional customer in the key's sandbox. To use sample data throughout, change `categories` to `sandbox/categories` in the first call.
+
+```js
+const categories = await api.callApi('GET', 'categories', { fields: 'id,name', meta: 'true' })
+const created = await api.callApi('POST', 'sandbox/customers', {}, { name: 'Example' }, 'customer-041')
+```
+
+Pass a path relative to `/v1/`, such as `products/42`. GET accepts unencoded query values. Use `page` and `per_page` to paginate, `sort` with `order` for sorting and comma-separated `fields` or `ids` to select records. For products, `include=stock,images,promotions` needs the corresponding permissions on live data. The response preserves the full JSON envelope. See the [operation list](sdk.json) and [API documentation](https://api.revolutionpos.co.uk/docs) for supported parameters.
+
+For POST and PATCH, leave the query empty and send a JSON object. Give each new write a unique `Idempotency-Key` of 8–100 ASCII letters, digits or `._:-`. Retry the same path and method with the same key and identical JSON bytes. Reusing the key for a different request returns HTTP 409. The JSON limit is 128 KiB, or 3 MiB for image uploads including base64. Quotes require no idempotency key. Keep using the event helper for incoming events.
+
+## Find Records in v1.3.0
 
 Pass filters as a plain object after the page number. The page argument still defaults to 1. Use the same client as above and replace the sample filters with values from your shop.
 

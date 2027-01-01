@@ -309,5 +309,7 @@ export class Client {
   getOrder(id: number): Promise<RecordResponse<Order>>
   listPromotions(page?: number, filters?: PromotionFilters): Promise<Page<Promotion>>
   getPromotion(id: number): Promise<RecordResponse<Promotion>>
+  callApi(method: 'GET', resource: string, query?: Record<string, string | number | boolean>): Promise<Record<string, JSONValue>>
+  callApi(method: 'POST' | 'PATCH', resource: string, query: Record<string, string | number | boolean>, body: Record<string, JSONValue>, idempotencyKey?: string): Promise<Record<string, JSONValue>>
   submitEvent(id: string, type: string, data: EventData): Promise<{ status: 'received' | 'duplicate' }>
 }

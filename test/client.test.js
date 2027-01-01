@@ -153,3 +153,21 @@ test('surfaces status and retry delay, suppresses sensitive errors, never follow
   }
   assert.equal(fake.mock.callCount(), 5)
 })
+
+test('generic API calls preserve metadata, encode fields and protect writes', async t => {
+  const fake = t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [], total: 0 }, { status: 201 }))
+  for (const [method, path] of [['POST', 'sandbox/customers'], ['PATCH', 'sandbox/customers/4']]) {
+    await client.callApi(method, path, {}, { name: 'Example' }, 'customer-041')
+    const [url, options] = fake.mock.calls.at(-1).arguments
+    assert.equal(url, base + path)
+    assert.equal(options.method, method)
+    assert.equal(options.headers['Idempotency-Key'], 'customer-041')
+    assert.deepEqual(JSON.parse(options.body), { name: 'Example' })
+  }
+  fake.mock.mockImplementation(async () => Response.json({ data: [], total: 0 }))
+  assert.equal((await client.callApi('GET', 'categories', { fields: 'id,name', page: 2 })).total, 0)
+  assert.equal(fake.mock.calls.at(-1).arguments[0], base + 'categories?fields=id%2Cname&page=2')
+  for (const args of [['GET', '../products'], ['GET', 'https://example.com'], ['POST', 'customers', {}, {}],
+    ['PATCH', 'customers/4', {}, {}, 'example1\nheader: bad']]) await assert.rejects(client.callApi(...args))
+  assert.equal(fake.mock.calls.length, 3)
+})

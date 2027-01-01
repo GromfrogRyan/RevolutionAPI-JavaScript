@@ -104,6 +104,52 @@ export class Client {
     return result
   }
 
+  async callApi(method, resource, query = {}, body, idempotencyKey) {
+    if (!['GET', 'POST', 'PATCH'].includes(method) || typeof resource !== 'string' ||
+        !/^(?:sandbox\/)?[a-z][a-z0-9-]*(?:\/[1-9][0-9]{0,18})?$/.test(resource)) {
+      throw new TypeError('Use a supported method and a relative API resource.')
+    }
+    if (!isObject(query) || ![Object.prototype, null].includes(Object.getPrototypeOf(query))) {
+      throw new TypeError('Query must be a plain object.')
+    }
+    const params = Object.entries(query).map(([name, value]) => {
+      if (!/^[a-z][a-z0-9_]*$/.test(name) ||
+          !((typeof value === 'string' && value.isWellFormed()) || typeof value === 'boolean' || Number.isSafeInteger(value))) {
+        throw new TypeError('Invalid query parameter.')
+      }
+      return name + '=' + encodeURIComponent(typeof value === 'boolean' ? Number(value) : value)
+    })
+    if (resource === 'status' && (method !== 'GET' || params.length)) {
+      throw new TypeError('Use GET status without parameters.')
+    }
+    let payload
+    if (method === 'GET') {
+      if (body !== undefined || idempotencyKey !== undefined) throw new TypeError('GET takes query parameters only.')
+    } else {
+      if (params.length) throw new TypeError('Only GET accepts query parameters.')
+      const target = resource.replace(/^sandbox\//, '')
+      if ((idempotencyKey !== undefined || target !== 'quote') &&
+          (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_.:-]{8,100}$/.test(idempotencyKey))) {
+        throw new TypeError('Supply an idempotency key for writes.')
+      }
+      try {
+        payload = JSON.stringify(body, (_, value) => {
+          if ((typeof value === 'number' && !Number.isFinite(value)) ||
+              ['function', 'symbol', 'undefined'].includes(typeof value)) throw new TypeError()
+          return value
+        })
+        const parsed = JSON.parse(payload)
+        if (!isObject(parsed) || Array.isArray(parsed) || !validEventValue(parsed)) throw new TypeError()
+      } catch {
+        throw new TypeError('Supply a valid JSON object.')
+      }
+      if (Buffer.byteLength(payload) > (target === 'images' ? 3145728 : 131072)) {
+        throw new RangeError('Request exceeds the body limit.')
+      }
+    }
+    return this.#request(resource + (params.length ? '?' + params.join('&') : ''), payload, method, idempotencyKey)
+  }
+
   async submitEvent(id, type, data) {
     if (!eventField(id) || !eventField(type) || !isObject(data)) {
       throw new TypeError('Expected a valid event ID, type and data object or array.')
@@ -132,8 +178,9 @@ export class Client {
     return result
   }
 
-  async #request(path, body) {
+  async #request(path, body, method = body ? 'POST' : 'GET', idempotencyKey) {
     const headers = { Accept: 'application/json' }
+    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
     if (path !== 'status') {
       if (!this.#key) throw new TypeError('A shop key is required.')
       headers.Authorization = 'Bearer ' + this.#key
@@ -143,13 +190,13 @@ export class Client {
     let response
     try {
       response = await fetch(base + path, {
-        method: body ? 'POST' : 'GET',
+        method,
         headers, body, redirect: 'manual', signal: AbortSignal.timeout(this.#timeoutMs)
       })
     } catch {
       throw new RevolutionError('RevolutionAPI request failed or timed out.')
     }
-    if (response.status !== 200 && !(body && response.status === 202)) {
+    if (response.status !== 200 && !(body && [201, 202].includes(response.status))) {
       const wait = response.headers.get('retry-after')
       const seconds = /^[0-9]+$/.test(wait) ? Number(wait) : null
       await response.body?.cancel().catch(() => {})
